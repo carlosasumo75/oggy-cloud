@@ -37,8 +37,7 @@ def handle_voice():
         return "No audio received", 400
         samples = struct.unpack(f"<{len(raw_pcm)//2}h", raw_pcm) if len(raw_pcm) >= 2 else []
     if samples:
-        print(
-            f"PCM bytes={len(raw_pcm)} min={min(samples)} max={max(samples)} avg={sum(samples)//len(samples)}",
+        print(f"PCM bytes={len(raw_pcm)} min={min(samples)} max={max(samples)} avg={sum(samples)//len(samples)}",
             flush=True,
         )
 
