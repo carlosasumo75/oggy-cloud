@@ -1,0 +1,6 @@
+flask
+gunicorn
+google-genai
+SpeechRecognition
+gTTS
+pydub
