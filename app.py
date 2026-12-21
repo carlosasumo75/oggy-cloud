@@ -35,13 +35,16 @@ def handle_voice():
     device_id = request.headers.get("X-Device-ID", "oggy-car-v1")
     if not raw_pcm:
         return "No audio received", 400
-        
+
     samples = struct.unpack(f"<{len(raw_pcm)//2}h", raw_pcm) if len(raw_pcm) >= 2 else []
     if samples:
+        avg = sum(samples) // len(samples)
         print(
-            f"PCM bytes={len(raw_pcm)} min={min(samples)} max={max(samples)} avg={sum(samples)//len(samples)}",
+            f"PCM bytes={len(raw_pcm)} min={min(samples)} max={max(samples)} avg={avg}",
             flush=True,
         )
+        centered = [max(-32768, min(32767, s - avg)) for s in samples]
+        raw_pcm = struct.pack(f"<{len(centered)}h", *centered)
 
     # 1. Wrap incoming 8kHz 16-bit mono PCM into WAV in memory
     wav_io = io.BytesIO()
@@ -56,10 +59,10 @@ def handle_voice():
     try:
         with sr.AudioFile(wav_io) as source:
             audio = recognizer.record(source)
-        user_text = recognizer.recognize_google(audio)
-        print(f"[{device_id}] You said: {user_text}")
+        user_text = recognizer.recognize_google(audio, language="en-US")
+        print(f"[{device_id}] You said: {user_text}", flush=True)
     except Exception as e:
-        print(f"STT error: {type (e).__name__}-{e}",flush=True)
+        print(f"STT error: {type(e).__name__} - {e}", flush=True)
         return text_to_pcm("Sorry, I did not catch that. Could you repeat it?")
 
     # 3. Maintain short conversation history
@@ -85,12 +88,12 @@ def handle_voice():
         )
         reply_text = (resp.text or "Hmm, my brain glitched for a second.").strip()
     except Exception as e:
-        print(f"Gemini error: {e}")
+        print(f"Gemini error: {e}", flush=True)
         reply_text = "I had trouble reaching my brain just now. Try again in a moment."
 
     history.append(("user", user_text))
     history.append(("model", reply_text))
-    print(f"[{device_id}] Oggy replies: {reply_text}")
+    print(f"[{device_id}] Oggy replies: {reply_text}", flush=True)
 
     # 5. Convert reply text to raw 16kHz 16-bit mono PCM for MAX98357A
     return text_to_pcm(reply_text)
