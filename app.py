@@ -1,6 +1,7 @@
 import io
 import os
 import wave
+import struct
 from collections import deque
 from flask import Flask, request, Response
 import speech_recognition as sr
@@ -30,10 +31,16 @@ def health():
 
 @app.route("/voice", methods=["POST"])
 def handle_voice():
-    raw_pcm = request.data
+    raw_pcm = request.get_data()
     device_id = request.headers.get("X-Device-ID", "oggy-car-v1")
     if not raw_pcm:
         return "No audio received", 400
+        samples = struct.unpack(f"<{len(raw_pcm)//2}h", raw_pcm) if len(raw_pcm) >= 2 else []
+    if samples:
+        print(
+            f"PCM bytes={len(raw_pcm)} min={min(samples)} max={max(samples)} avg={sum(samples)//len(samples)}",
+            flush=True,
+        )
 
     # 1. Wrap incoming 8kHz 16-bit mono PCM into WAV in memory
     wav_io = io.BytesIO()
@@ -51,7 +58,7 @@ def handle_voice():
         user_text = recognizer.recognize_google(audio)
         print(f"[{device_id}] You said: {user_text}")
     except Exception as e:
-        print(f"STT error: {e}")
+        print(f"STT error: {type (e).__name__}-{e}",flush=True)
         return text_to_pcm("Sorry, I did not catch that. Could you repeat it?")
 
     # 3. Maintain short conversation history
